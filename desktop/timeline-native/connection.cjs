@@ -137,6 +137,10 @@ function startupHTML({ heading, detail, url, attempts = [] }) {
 // Both the active Python runtime and the actually served editor must agree.
 // This prevents an installed old Patcher overlay from reaching its drive scan.
 const NATIVE_PATH_CONTRACT = "h3-timeline-workspace-v26";
+const SUPPORTED_NATIVE_PATH_CONTRACTS = Object.freeze([
+  NATIVE_PATH_CONTRACT,
+  "h3-timeline-smart-references-v35",
+]);
 
 function safeExtensionURL(base, value, suffix) {
   if (typeof value !== "string" ||
@@ -161,13 +165,14 @@ async function verifyTimelineRuntime(base, { fetchImpl = fetch, timeoutMs = 6000
       method: "GET",
       headers: { "Cache-Control": "no-cache" },
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
       throw new Error(
         "Timeline Studio backend is outdated or missing (HTTP " +
         response.status + " at " + url.pathname + "). Apply the current " +
-        "PR #51 in ComfyUI Patcher and restart the ComfyUI Python process."
+        "Timeline Studio through ComfyUI Patcher and restart the ComfyUI Python process."
       );
     }
     const length = Number(response.headers?.get?.("content-length") || 0);
@@ -185,35 +190,37 @@ async function verifyTimelineRuntime(base, { fetchImpl = fetch, timeoutMs = 6000
     }
     throw error;
   }
-  if (data.contract !== NATIVE_PATH_CONTRACT ||
-      data.transport !== "native-selected-path" ||
-      data.drive_scan !== false ||
+  const contract = data?.contract;
+  if (!SUPPORTED_NATIVE_PATH_CONTRACTS.includes(contract)) {
+    throw new Error("Unsupported Timeline Studio backend contract: " +
+      JSON.stringify(contract ?? null) + ". Supported: " +
+      SUPPORTED_NATIVE_PATH_CONTRACTS.join(", ") +
+      ". Use a compatible desktop and Timeline Studio version; restart ComfyUI after updating.");
+  }
+  if (data.transport !== "native-selected-path" || data.drive_scan !== false ||
       data.browser_movie_upload !== false) {
-    throw new Error(
-      "Timeline Studio backend is stale or incompatible. It may still run " +
-      "recursive media discovery. Apply PR #51 and restart ComfyUI; " +
-      "the desktop will refuse the unsafe version."
-    );
+    throw new Error("Timeline Studio backend does not advertise the required no-scan native file transport (" +
+      contract + "). Update Timeline Studio and restart ComfyUI.");
   }
   const editor = safeExtensionURL(target, data.editor_url, "/timeline/editor.js");
   const entry = safeExtensionURL(target, data.entry_url, "/timeline_studio.js");
   const [editorJS, entryJS] = await Promise.all([get(editor), get(entry)]);
-  if (!editorJS.includes('NATIVE_PATH_CONTRACT = "' + NATIVE_PATH_CONTRACT + '"') ||
-      !entryJS.includes('H3_TIMELINE_ENTRY_CONTRACT = "' + NATIVE_PATH_CONTRACT + '"') ||
-      !entryJS.includes("editor.js?v=" + NATIVE_PATH_CONTRACT) ||
+  if (!editorJS.includes('NATIVE_PATH_CONTRACT = "' + contract + '"') ||
+      !entryJS.includes('H3_TIMELINE_ENTRY_CONTRACT = "' + contract + '"') ||
+      !entryJS.includes("editor.js?v=" + contract) ||
       !editorJS.includes("native.linkFile(file, transaction)") ||
       editorJS.includes("Locating original on mounted Windows drives") ||
       editorJS.includes("/resolve-dropped")) {
     throw new Error(
-      "Timeline Studio frontend is stale or mismatched with the backend. " +
-      "Restart ComfyUI after updating PR #51; reload the desktop app " +
+      "Timeline Studio frontend is stale or mismatched with the backend (" + contract + "). " +
+      "Restart ComfyUI after updating Timeline Studio through Patcher; reload the desktop app " +
       "to discard older extension modules."
     );
   }
-  return { contract: NATIVE_PATH_CONTRACT, editor_url: editor.pathname };
+  return { contract, editor_url: editor.pathname };
 }
 
 module.exports = {
   localURL, candidates, probe, escapeHTML, startupHTML,
-  NATIVE_PATH_CONTRACT, verifyTimelineRuntime,
+  NATIVE_PATH_CONTRACT, SUPPORTED_NATIVE_PATH_CONTRACTS, verifyTimelineRuntime,
 };
