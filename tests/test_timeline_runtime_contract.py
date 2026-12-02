@@ -5,6 +5,8 @@ from ComfyUI_H3_Continuum_Join.timeline.protocol import (
     native_runtime_manifest,
 )
 from pathlib import Path
+import json
+import re
 
 import pytest
 
@@ -15,7 +17,9 @@ def test_runtime_contract_matches_real_served_sources():
     desktop = (root / "desktop/timeline-native/connection.cjs").read_text(encoding="utf-8")
     editor = (root / "web/timeline/editor.js").read_text(encoding="utf-8")
     entry = (root / "web/timeline_studio.js").read_text(encoding="utf-8")
-    assert 'const NATIVE_PATH_CONTRACT = "' + version + '";' in desktop
+    supported = re.search(r"const SUPPORTED_NATIVE_PATH_CONTRACTS = Object\.freeze\((\[[\s\S]*?\])\);", desktop)
+    assert supported is not None, "Desktop must declare its supported native contracts"
+    assert version in json.loads(supported.group(1))
     assert 'export const NATIVE_PATH_CONTRACT = "' + version + '";' in editor
     assert 'const H3_TIMELINE_ENTRY_CONTRACT = "' + version + '";' in entry
     assert 'editor.js?v=' + version in entry
