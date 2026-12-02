@@ -78,6 +78,7 @@ async function main() {
     child = spawn(exe, [
       "--comfy-url=http://127.0.0.1:" + port + "/",
       "--h3-smoke-file=" + file,
+      "--h3-smoke-electron=" + require("./package.json").devDependencies.electron,
     ], {
       cwd: __dirname,
       windowsHide: true,

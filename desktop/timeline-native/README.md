@@ -48,6 +48,16 @@ cannot grant Chrome access to native drop paths. This app has not yet been
 verified through physical Windows Explorer drops or packaged/signed release;
 do not claim ordinary Chrome provides zero-copy path access.
 
+### Desktop runtime updates
+
+The Windows portable executable bundles Electron, Chromium and Node.js.
+Updating ComfyUI or the custom node does not replace these runtimes.
+Download the matching Windows executable from the project's GitHub release,
+close the old desktop application, and replace the executable. Desktop
+v0.1.1 pins Electron 45.5.0 (Chromium 156.0.8078.109). The packaged Windows
+smoke checks the running Electron version against its exact dependency pin.
+The wrapper does not download or install executable updates automatically.
+
 ### Security / deployment
 
 The desktop window only loads a local loopback HTTP ComfyUI origin. Its preload
