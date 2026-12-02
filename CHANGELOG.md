@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.1
+
+- Update the Windows portable Timeline Desktop to v0.1.1 with Electron 45.5.0, Chromium 156.0.8078.109 and Node.js 24.22.3.
+- Verify the embedded Electron version during the packaged native startup and file-link smoke test. Keep the existing sandbox and native-path bridge; support matching Timeline Studio workspace v26 and Smart References v35 backend/frontend contracts. Reject unknown or mixed versions with explicit contract diagnostics.
+- Replace the old portable executable with the Windows asset from this release. Updating the custom node alone does not update Electron.
+
 ## 3.5.0
 
 Timeline Studio v26 adds a chunk-oriented editing workspace, independently selectable source-video conditioning, generated/guided/source-locked H3 audio, generated/original final audio, physical-timeline prompt imports, per-chunk image references, media management and exact source-timestamp navigation. Existing integrated sampler sockets remain supported; Timeline Studio remains required for Studio queueing.
