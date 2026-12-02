@@ -91,10 +91,11 @@ test("health probe returns actionable errors for unavailable ports", async () =>
   });
 });
 
-const { verifyTimelineRuntime, NATIVE_PATH_CONTRACT } = require("./connection.cjs");
+const { verifyTimelineRuntime, NATIVE_PATH_CONTRACT, SUPPORTED_NATIVE_PATH_CONTRACTS } = require("./connection.cjs");
 
 function runtimeFetch({ backend = true, editor = true, entry = true, unsafe = false,
-                        serveInstalledSources = false } = {}) {
+                        serveInstalledSources = false, contract = NATIVE_PATH_CONTRACT,
+                        editorContract = contract, entryContract = contract } = {}) {
   const calls = [];
   const fetchImpl = async (raw, options) => {
     const url = new URL(raw);
@@ -103,7 +104,7 @@ function runtimeFetch({ backend = true, editor = true, entry = true, unsafe = fa
     if (url.pathname === "/h3_continuum/timeline/runtime") {
       if (!backend) return new Response("Not Found", {status:404});
       payload = {
-        contract: NATIVE_PATH_CONTRACT,
+        contract,
         transport: "native-selected-path",
         drive_scan: false,
         browser_movie_upload: false,
@@ -119,7 +120,7 @@ function runtimeFetch({ backend = true, editor = true, entry = true, unsafe = fa
       payload = editor
         ? (serveInstalledSources
           ? fs.readFileSync(path.resolve(__dirname, "../../web/timeline/editor.js"), "utf8")
-          : 'export const NATIVE_PATH_CONTRACT = "' + NATIVE_PATH_CONTRACT +
+          : 'export const NATIVE_PATH_CONTRACT = "' + editorContract +
             '"; native.linkFile(file, transaction)')
         : 'this.message("Locating original on mounted Windows drives…");';
       return new Response(payload, {status:200});
@@ -128,8 +129,8 @@ function runtimeFetch({ backend = true, editor = true, entry = true, unsafe = fa
       payload = entry
         ? (serveInstalledSources
           ? fs.readFileSync(path.resolve(__dirname, "../../web/timeline_studio.js"), "utf8")
-          : 'const H3_TIMELINE_ENTRY_CONTRACT = "' + NATIVE_PATH_CONTRACT +
-            '"; import("./timeline/editor.js?v=' + NATIVE_PATH_CONTRACT + '")')
+          : 'const H3_TIMELINE_ENTRY_CONTRACT = "' + entryContract +
+            '"; import("./timeline/editor.js?v=' + entryContract + '")')
         : 'import "./timeline/editor.js";';
       return new Response(payload, {status:200});
     }
@@ -160,19 +161,19 @@ test("desktop contract matches checked-in Python backend and real frontend modul
     path.resolve(__dirname, "../../timeline/protocol.py"), "utf8");
   const exact = backend.match(/^NATIVE_PATH_CONTRACT = "([^"]+)"$/m);
   assert.ok(exact, "Python must declare a static runtime contract");
-  assert.equal(NATIVE_PATH_CONTRACT, exact[1],
-    "Windows binary and backend runtime contract must match");
-  const mock = runtimeFetch({serveInstalledSources:true});
+  assert.ok(SUPPORTED_NATIVE_PATH_CONTRACTS.includes(exact[1]),
+    "Windows binary must support the checked-in backend contract");
+  const mock = runtimeFetch({serveInstalledSources:true, contract:exact[1]});
   const result = await verifyTimelineRuntime("http://127.0.0.1:8188/",
     {fetchImpl:mock.fetchImpl});
-  assert.equal(result.contract, NATIVE_PATH_CONTRACT);
+  assert.equal(result.contract, exact[1]);
   assert.equal(mock.calls.length, 3);
 });
 
 test("old ComfyUI Patcher overlay is explicitly rejected before editor load", async () => {
   await assert.rejects(verifyTimelineRuntime("http://127.0.0.1:8188/",
     {fetchImpl:runtimeFetch({backend:false}).fetchImpl}),
-    /Apply the current PR #51.*restart the ComfyUI Python process/);
+    /Timeline Studio through ComfyUI Patcher.*restart the ComfyUI Python process/);
 });
 
 test("stale browser editor or entry modules fail closed without scanning", async () => {
@@ -201,6 +202,23 @@ test("backend forbids any claimed scan or movie-upload fallback", async () => {
     return new Response(JSON.stringify(data),{status:200});
   };
   await assert.rejects(verifyTimelineRuntime("http://127.0.0.1:8188/",
-    {fetchImpl:wrapped}), /backend is stale or incompatible/);
+    {fetchImpl:wrapped}), /does not advertise the required no-scan/);
   assert.equal(mock.calls.length,1);
+});
+
+test("both supported contracts connect, but mixed or unknown versions fail closed", async () => {
+  const url = "http://127.0.0.1:8188/";
+  for (const contract of SUPPORTED_NATIVE_PATH_CONTRACTS) {
+    const mock = runtimeFetch({contract});
+    assert.equal((await verifyTimelineRuntime(url, {fetchImpl:mock.fetchImpl})).contract, contract);
+    const other = SUPPORTED_NATIVE_PATH_CONTRACTS.find(value => value !== contract);
+    for (const mix of [{editorContract:other}, {entryContract:other}]) {
+      await assert.rejects(verifyTimelineRuntime(url, {fetchImpl:runtimeFetch({contract,...mix}).fetchImpl}),
+        /frontend is stale or mismatched/);
+    }
+  }
+  const unknown = runtimeFetch({contract:"h3-timeline-unknown"});
+  await assert.rejects(verifyTimelineRuntime(url,{fetchImpl:unknown.fetchImpl}),
+    /Unsupported Timeline Studio backend contract: "h3-timeline-unknown"/);
+  assert.equal(unknown.calls.length,1);
 });

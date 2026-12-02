@@ -48,6 +48,16 @@ cannot grant Chrome access to native drop paths. This app has not yet been
 verified through physical Windows Explorer drops or packaged/signed release;
 do not claim ordinary Chrome provides zero-copy path access.
 
+### Desktop runtime updates
+
+The Windows portable executable bundles Electron, Chromium and Node.js.
+Updating ComfyUI or the custom node does not replace these runtimes.
+Download the matching Windows executable from the project's GitHub release,
+close the old desktop application, and replace the executable. Desktop
+v0.1.1 pins Electron 45.5.0 (Chromium 156.0.8078.109). The packaged Windows
+smoke checks the running Electron version against its exact dependency pin.
+The wrapper does not download or install executable updates automatically.
+
 ### Security / deployment
 
 The desktop window only loads a local loopback HTTP ComfyUI origin. Its preload
@@ -94,11 +104,11 @@ The desktop now checks **both** the actual Python backend route
 `/h3_continuum/timeline/runtime` and the installed JavaScript modules
 advertised by ComfyUI's registered extension directory **before loading
 the editor**. It rejects an old backend or old served module with a clear
-`Timeline Studio installation is outdated` screen. It refuses the obsolete
+`Timeline Studio compatibility check failed` screen. It refuses the obsolete
 scanner instead of allowing a new movie import, and discards Electron's
 HTTP/module caches when loading a compatible version.
 
-Apply the current PR #51 through your Patcher integration, then **fully
+Install a compatible Timeline Studio release or overlay through ComfyUI Patcher, then **fully
 stop and restart the ComfyUI Python server**, and reopen the corrected
 desktop executable. Loading a new executable by itself cannot replace the
 code in the old ComfyUI process. If the incompatibility screen persists, the
@@ -109,4 +119,4 @@ concluding that the installation is stale. The screen shows the local server
 address being checked. This validation performs no recursive filesystem
 search or movie upload.
 
-Use **Import…** for selective ZIP, JSON, text, pasted prompts, media and read-only State Manager sources. Preview components and timing before applying in one Undo step. **Link original media** retains ordinary native-path movie linking. See the Timeline user guide for source ownership and merge/replace behavior. Install the desktop artifact matching the frontend/backend v24 contract (`h3-timeline-audio-lock-v24`). The Windows CI acceptance test uses the actual checked-in frontend modules, not a synthetic version-matched substitute.
+Use **Import…** for selective ZIP, JSON, text, pasted prompts, media and read-only State Manager sources. Preview components and timing before applying in one Undo step. **Link original media** retains ordinary native-path movie linking. See the Timeline user guide for source ownership and merge/replace behavior. The desktop supports the matching workspace v26 (`h3-timeline-workspace-v26`) and Smart References v35 (`h3-timeline-smart-references-v35`) backend/frontend contracts. Mixed or unknown contracts remain unsupported. The Windows CI acceptance test uses the actual checked-in frontend modules, not a synthetic version-matched substitute.

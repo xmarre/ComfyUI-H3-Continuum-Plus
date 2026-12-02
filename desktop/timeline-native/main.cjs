@@ -56,6 +56,11 @@ else {
     async function runPackagedSmoke() {
       if (!smoke) return;
       try {
+        const expected = process.env.H3_TIMELINE_EXPECTED_ELECTRON;
+        if (!expected || process.versions.electron !== expected) {
+          throw new Error(`Packaged Electron ${process.versions.electron} does not match ${expected}`);
+        }
+        console.log(`H3_NATIVE_RUNTIME Electron ${process.versions.electron}; Chromium ${process.versions.chrome}; Node ${process.versions.node}`);
         const inputFile = process.argv.find(arg => arg.startsWith("--h3-smoke-file="));
         if (!inputFile) throw new Error("Missing packaged smoke file");
         const file = inputFile.slice("--h3-smoke-file=".length);
@@ -175,7 +180,7 @@ else {
       } catch (error) {
         if (ticket === serial && !window.isDestroyed()) {
           await display(
-            "Timeline Studio installation is outdated",
+            "Timeline Studio compatibility check failed",
             error.message,
             url.href,
             [{ url: url.href, reason: error.message }],
