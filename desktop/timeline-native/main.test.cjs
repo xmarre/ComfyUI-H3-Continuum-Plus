@@ -64,7 +64,7 @@ async function launch({ found = true, compatible = true } = {}) {
     verifyTimelineRuntime: async () => {
       if (!compatible) {
         throw new Error(
-          "Timeline Studio backend is stale; apply PR #51 and restart ComfyUI"
+          "Unsupported Timeline Studio backend contract: unknown; update Timeline Studio and restart ComfyUI"
         );
       }
       return { contract: connection.NATIVE_PATH_CONTRACT };
@@ -162,8 +162,8 @@ test("a failed ComfyUI page load displays the connection diagnostic", async () =
 test("stale backend/frontend stops desktop before old recursive editor is opened", async () => {
   const app = await launch({ compatible: false });
   assert.ok(app.loads.every(url => url.startsWith("data:text/html")));
-  assert.match(decodeURIComponent(app.loads.at(-1)), /Timeline Studio installation is outdated/);
-  assert.match(decodeURIComponent(app.loads.at(-1)), /apply PR #51 and restart ComfyUI/i);
+  assert.match(decodeURIComponent(app.loads.at(-1)), /Timeline Studio compatibility check failed/);
+  assert.match(decodeURIComponent(app.loads.at(-1)), /update Timeline Studio and restart ComfyUI/i);
   const denied = app.ipc.get("h3-timeline:link");
   await assert.rejects(denied({
     sender:app.contents,senderFrame:{url:"http://127.0.0.1:8188/"},

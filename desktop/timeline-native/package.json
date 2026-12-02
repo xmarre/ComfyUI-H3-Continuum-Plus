@@ -9,7 +9,8 @@
     "test": "node --test *.test.cjs",
     "dist": "npm run build:preload && electron-builder --win portable --publish never",
     "build:preload": "esbuild preload_source.cjs --bundle --platform=node --format=cjs --target=node22 --external:electron --outfile=preload.cjs",
-    "pretest": "npm run build:preload"
+    "pretest": "npm run build:preload",
+    "smoke:windows": "node -e \"process.env.H3_TIMELINE_EXPECTED_ELECTRON = require('./package.json').devDependencies.electron; require('./smoke_windows.cjs')\""
   },
   "devDependencies": {
     "electron": "43.7.8",
