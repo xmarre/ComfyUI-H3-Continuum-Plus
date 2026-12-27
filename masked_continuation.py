@@ -79,8 +79,13 @@ def native_mask_support_issues() -> list[str]:
     if base_cls is None:
         issues.append("comfy.model_base.MiniMaxH3 is missing")
     else:
+        # Core's default BaseModel implementation returns no mask conditions.
+        public = getattr(base_cls, "denoise_mask_conds", None)
+        default = getattr(getattr(model_base, "BaseModel", None), "denoise_mask_conds", None)
+        legacy = getattr(base_cls, "_denoise_mask_conds", None)
+        if not (callable(public) and public is not default) and not callable(legacy):
+            issues.append("MiniMaxH3 requires an H3 implementation of denoise_mask_conds or _denoise_mask_conds")
         for name in (
-            "_denoise_mask_conds",
             "_denoise_mask_values",
             "_token_grid_masks",
             "scale_latent_inpaint",

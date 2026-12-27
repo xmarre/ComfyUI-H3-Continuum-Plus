@@ -12,6 +12,7 @@ from ComfyUI_H3_Continuum_Join.constants import (
     V2_CONTINUITY_AUTO,
     V2_CONTINUITY_OPTIONS,
 )
+from ComfyUI_H3_Continuum_Join.v2.prompts import make_prompt_plan
 from ComfyUI_H3_Continuum_Join.masked_continuation import (
     CONTINUATION_GUIDE,
     CONTINUATION_NATIVE_MASKED,
@@ -29,7 +30,6 @@ from ComfyUI_H3_Continuum_Join.masked_continuation import (
     stored_plan_matches_method,
 )
 from ComfyUI_H3_Continuum_Join.temporal import audio_latent_t, context_slots
-from ComfyUI_H3_Continuum_Join.v2.prompts import make_prompt_plan
 from ComfyUI_H3_Continuum_Join.version import STATE_SCHEMA_VERSION
 
 
@@ -128,14 +128,47 @@ def test_native_driving_audio_does_not_force_generated_audio_boundary():
     assert frames == 22
 
 
-def test_native_mask_reports_precise_old_core_compatibility_error(monkeypatch):
-    import ComfyUI_H3_Continuum_Join.masked_continuation as masked
+@pytest.fixture
+def mask_core(monkeypatch):
+    _install_fake_nested_tensor(monkeypatch)
+    model_base = ModuleType("comfy.model_base")
 
-    monkeypatch.setattr(
-        masked,
-        "native_mask_support_issues",
-        lambda: ["MiniMaxH3._denoise_mask_conds is missing"],
-    )
+    class BaseModel:
+        def denoise_mask_conds(self, denoise_mask, latent_shapes):
+            return {}
+
+    class MiniMaxH3(BaseModel):
+        def _denoise_mask_values(self, mask, shapes):
+            return {"denoise_mask": mask}
+
+        _token_grid_masks = scale_latent_inpaint = _denoise_mask_values
+
+    model_base.BaseModel = BaseModel
+    model_base.MiniMaxH3 = MiniMaxH3
+    monkeypatch.setitem(sys.modules, "comfy.model_base", model_base)
+    monkeypatch.setattr(sys.modules["comfy"], "model_base", model_base, raising=False)
+    return MiniMaxH3
+
+
+@pytest.mark.parametrize("name", ["denoise_mask_conds", "_denoise_mask_conds"])
+def test_native_mask_accepts_h3_condition_builder(mask_core, name):
+    setattr(mask_core, name, mask_core._denoise_mask_values)
+    require_native_mask_support()
+
+
+def test_native_mask_still_requires_token_grid(mask_core):
+    mask_core.denoise_mask_conds = mask_core._denoise_mask_values
+    mask_core._token_grid_masks = None
+    with pytest.raises(NativeMaskedContinuationError, match="_token_grid_masks"):
+        require_native_mask_support()
+
+
+@pytest.mark.parametrize("fallback", ["inherited", "noncallable", "missing"])
+def test_native_mask_reports_precise_old_core_compatibility_error(mask_core, fallback):
+    if fallback == "noncallable":
+        mask_core.denoise_mask_conds = None
+    elif fallback == "missing":
+        del mask_core.__base__.denoise_mask_conds
     with pytest.raises(NativeMaskedContinuationError) as exc_info:
         require_native_mask_support()
     message = str(exc_info.value)
