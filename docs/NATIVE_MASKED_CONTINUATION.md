@@ -94,7 +94,7 @@ Spectrum remains optional. No Spectrum companion change is required for this con
 
 Native Masked checks for the actual Core H3 mask API rather than relying only on a package version string. If the required API is missing, V3.4 reports the missing capability and identifies ComfyUI PR #15375 / merge commit `ff6c8a8af144fc9e9e7bc436b1b202f9316848d8` as the minimum implementation point.
 
-As of August 20, 2026, the latest tagged ComfyUI release is v0.31.0 from August 8, which predates the August 18 merge of #15375. Until a tagged release contains that implementation, Native Masked requires `ff6c8a8af144fc9e9e7bc436b1b202f9316848d8` or a newer Core `master` revision.
+Continuum accepts the MiniMax H3 implementation of `denoise_mask_conds` or the legacy `_denoise_mask_conds`. The generic `BaseModel.denoise_mask_conds` returns no mask conditions and cannot provide exact continuation.
 
 Guide / Motion Context remains available on older supported Core builds that satisfy Continuum's existing guide/runtime requirements.
 
