@@ -190,8 +190,9 @@ jobs:
         run: python tools/verify_source_audio_lock_core.py --comfy-root core-audio-contract
 
   timeline-workspace-browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Playwright 1.51.1 supports Ubuntu 24.04, not Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

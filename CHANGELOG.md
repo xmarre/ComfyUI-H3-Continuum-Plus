@@ -591,3 +591,7 @@ Keyless research, decoded-boundary diagnostic PRs and prompt-provenance diagnost
 - Added direct native video/audio latent state capture with 5/22/39-frame profiles.
 - Represented continuation history as one native H3 `video` / `video_audio` reference block.
 - Added Finish, Assemble, atomic State Save/Load, signed audio-grid offsets, in-place MM-RoPE adjustment, strict compatibility tests, and accelerator composition.
+
+## Unreleased transfer changes
+
+Large planar RGB videos assembled from CPU tensors into CUDA output now use at most 64 MiB of explicit staging on the destination. If that allocation fails, the assembler copies bounded slices. The output remains independently owned and contiguous. Audio alignment, duration adjustment and seam processing are unchanged.

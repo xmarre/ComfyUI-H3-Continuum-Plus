@@ -156,3 +156,24 @@ def test_new_output_device_widget_is_appended_after_existing_serialized_widgets(
         "diagnostics",
         "image_output_device",
     ]
+
+
+def test_planar_copy_handles_trimmed_channels_and_partial_last_tile(monkeypatch):
+    from ComfyUI_H3_Continuum_Join.v3.assembly import _copy_planar_images
+
+    raw = torch.arange(3 * 9 * 7 * 11, dtype=torch.float32).reshape(3, 9, 7, 11)
+    images = raw.movedim(0, -1)[2:-1]
+    expected = images.clone()
+    out = torch.full((8, 7, 11, 3), -1.0)
+
+    def no_memory(*args, **kwargs):
+        raise torch.cuda.OutOfMemoryError()
+
+    for fallback in (False, True):
+        if fallback:
+            monkeypatch.setattr(torch.Tensor, "new_empty", no_memory)
+        out.fill_(-1)
+        _copy_planar_images(out[1:-1], images, budget=13 * 3 * images.element_size())
+        assert torch.equal(out[1:-1], expected)
+        assert torch.all(out[[0, -1]] == -1)
+        assert torch.equal(images, expected)

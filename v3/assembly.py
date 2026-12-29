@@ -170,6 +170,38 @@ def _resolve_image_output_device(
     return torch.device("cpu")
 
 
+def _copy_decoded_images(output: torch.Tensor, images: torch.Tensor) -> None:
+    # VAE output is often a [C,T,H,W] allocation viewed as [T,H,W,C].
+    # A cross-device copy can pack that entire view into contiguous host memory.
+    if (images.device.type == "cpu" and output.device.type == "cuda"
+            and images.dtype == output.dtype and images.shape[-1] == 3
+            and not images.is_contiguous() and images[..., 0].is_contiguous()
+            and images.numel() * images.element_size() > 64 << 20):
+        _copy_planar_images(output, images)
+    else:
+        output.copy_(images)
+
+
+def _copy_planar_images(output: torch.Tensor, images: torch.Tensor, budget: int = 64 << 20) -> None:
+    """Upload contiguous color planes and interleave on the destination device."""
+    channels = images.shape[-1]
+    planes = images.movedim(-1, 0).view(channels, -1)
+    target = output.view(-1, channels)
+    pixels = min(len(target), max(1, budget // (channels * images.element_size())))
+    try:
+        staging = output.new_empty((channels, pixels))
+    except torch.cuda.OutOfMemoryError:
+        # Keep the host packing fallback bounded as well.
+        for start in range(0, len(target), pixels):
+            target[start:start + pixels].copy_(planes[:, start:start + pixels].T)
+        return
+    for start in range(0, len(target), pixels):
+        part = target[start:start + pixels]
+        for channel in range(channels):
+            staging[channel, :len(part)].copy_(planes[channel, start:start + len(part)])
+        part.copy_(staging[:, :len(part)].T)
+
+
 def _apply_video_patch(
     image_buffer: torch.Tensor,
     *,
@@ -530,9 +562,7 @@ def assemble_decoded_chunks(
                     exc,
                 )
 
-        # copy_ supports CPU<->CUDA directly, so do not first materialize a full
-        # retained-chunk CUDA temporary with segment_images.to(device=...).
-        image_buffer[frame_cursor:frame_stop].copy_(segment_images)
+        _copy_decoded_images(image_buffer[frame_cursor:frame_stop], segment_images)
         video_patch = video_patches.get(index - 1)
         _apply_video_patch(
             image_buffer,
